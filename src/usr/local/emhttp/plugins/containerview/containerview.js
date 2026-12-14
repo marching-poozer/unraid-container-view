@@ -51,6 +51,7 @@
   let rawData = null;    // last feed as served (label categories only)
   let lastData = null;   // rawData with category rules applied; re-rendered locally after a drag
   const stats = {};      // container id -> {cpu, mem}, from dockerload
+  let initSwitches = false; // draw() is building the autostart switches
   let collapsed = {};
   try { collapsed = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { /* private window etc. */ }
   let filter = core.emptyFilter();
@@ -399,7 +400,13 @@
       interactive: true, viewportAware: true, contentAsHTML: true,
       functionBefore: (instance, helper) => instance.content($(helper.origin).attr('data-tstitle')),
     });
+    // switchButton fires 'change' on each checkbox as it builds the switch;
+    // native binds its handler after this, ours is delegated, so mute it.
+    // Posting those would wipe the autostart file (UpdateConfig.php's
+    // array_search miss unsets index 0).
+    initSwitches = true;
     $('#docker_list .autostart').switchButton({labels_placement: 'right', on_label: tr('On'), off_label: tr('Off')});
+    initSwitches = false;
     if ($.cookie('docker_listview_mode') === 'advanced') { $('.advanced').show(); $('.basic').hide(); }
     if ($.cookie('lockbutton') != null) { $('i.mover').show(); $('#docker_list .sortable').css({cursor: 'move'}); }
     window.listview();
@@ -561,6 +568,7 @@
     $(this).find('i').toggleClass('fa-chevron-down', !open).toggleClass('fa-chevron-up', open);
   });
   $(document).on('change', '#docker_list input.autostart', function () {
+    if (initSwitches) return;
     const more = $.cookie('docker_listview_mode') === 'advanced';
     const wait = $(this).closest('td').find('input.wait');
     const auto = $(this).prop('checked');
